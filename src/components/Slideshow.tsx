@@ -55,7 +55,7 @@ export default function Slideshow() {
   useEffect(() => {
     if (phase !== "playing") return;
     const s = slideshow.currentSlide;
-    if (s === 0) music.start();
+    // music.startFromGesture() already started music from the tap — no need to start here
     if (s === 10) music.swell();       // Appreciation
     else if (s === 11) music.normal(); // Final
     else music.normal();
@@ -97,6 +97,7 @@ export default function Slideshow() {
         slideshow.goNext();
       }
 
+      // Fallback: try starting music if it wasn't started from the initial gesture
       music.start();
     },
     [phase, slideshow, music]
@@ -120,7 +121,11 @@ export default function Slideshow() {
         <AnimatedGradient colorIndex={0} />
         <div
           className="relative z-10 flex flex-col items-center justify-center h-full px-8 gap-8 cursor-pointer"
-          onClick={() => setPhase("loading")}
+          onClick={() => {
+            // Start music directly from user gesture — required for mobile browsers
+            music.startFromGesture();
+            setPhase("loading");
+          }}
         >
           <h1
             className="font-black text-center"

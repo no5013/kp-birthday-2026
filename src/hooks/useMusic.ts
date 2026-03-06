@@ -8,12 +8,21 @@ export function useMusic() {
   const fadeRef = useRef<number>(0);
   const startedRef = useRef(false);
 
+  // Create the Audio element eagerly so it's ready to play on user gesture
   useEffect(() => {
+    const src = MUSIC.SOURCE;
+    if (src.startsWith("{{")) return;
+
+    const audio = new Audio(src);
+    audio.loop = true;
+    audio.volume = 0;
+    audio.preload = "auto";
+    audioRef.current = audio;
+
     return () => {
-      if (audioRef.current) {
-        audioRef.current.pause();
-        audioRef.current = null;
-      }
+      audio.pause();
+      audio.src = "";
+      audioRef.current = null;
       cancelAnimationFrame(fadeRef.current);
     };
   }, []);
@@ -37,22 +46,36 @@ export function useMusic() {
     step();
   }, []);
 
-  const start = useCallback(() => {
+  /**
+   * MUST be called directly from a user gesture (click/tap) handler.
+   * This plays audio immediately to satisfy mobile autoplay policy,
+   * then fades volume in.
+   */
+  const startFromGesture = useCallback(() => {
     if (startedRef.current) return;
-    const src = MUSIC.SOURCE;
-    // Don't try to play placeholder
-    if (src.startsWith("{{")) return;
+    const audio = audioRef.current;
+    if (!audio) return;
 
     startedRef.current = true;
-    const audio = new Audio(src);
-    audio.loop = true;
     audio.volume = 0;
-    audioRef.current = audio;
-
     audio.play().then(() => {
       fadeTo(MUSIC.NORMAL_VOLUME, MUSIC.FADE_IN_DURATION);
     }).catch(() => {
-      // Autoplay blocked — will retry on next interaction
+      startedRef.current = false;
+    });
+  }, [fadeTo]);
+
+  /** Fallback start — works if audio was already unlocked */
+  const start = useCallback(() => {
+    if (startedRef.current) return;
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    startedRef.current = true;
+    audio.volume = 0;
+    audio.play().then(() => {
+      fadeTo(MUSIC.NORMAL_VOLUME, MUSIC.FADE_IN_DURATION);
+    }).catch(() => {
       startedRef.current = false;
     });
   }, [fadeTo]);
@@ -73,5 +96,5 @@ export function useMusic() {
     fadeTo(0, MUSIC.FADE_OUT_DURATION);
   }, [fadeTo]);
 
-  return { start, swell, normal, low, fadeOut };
+  return { start, startFromGesture, swell, normal, low, fadeOut };
 }
